@@ -30,6 +30,10 @@ on:
         required: false
         type: string
         default: adesjardin, manikmagar, kkingavio
+      next-version:
+        description: Next version to set instead of incrementing the patch version.
+        required: false
+        type: string
 
     secrets:
       RELEASE_APP_PRIVATE_KEY:
@@ -59,8 +63,16 @@ jobs:
           cache: maven
 
       - name: Increment Version
+        if: ${{ inputs.next-version == '' }}
         run: |
           ./mvnw --no-transfer-progress clean build-helper:parse-version versions:set -DnewVersion=\${parsedVersion.majorVersion}.\${parsedVersion.minorVersion}.\${parsedVersion.nextIncrementalVersion}-SNAPSHOT -DprocessAllModules versions:commit
+
+      # Schemes the patch increment cannot express, such as a parent tracking an
+      # upstream version, pass the next version explicitly instead.
+      - name: Set Version from next-version Input
+        if: ${{ inputs.next-version != '' }}
+        run: |
+          ./mvnw --no-transfer-progress clean versions:set -DnewVersion=${{ inputs.next-version }} -DprocessAllModules versions:commit
 
       - name: Set New Version Variable
         id: set-new-version
