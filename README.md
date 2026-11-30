@@ -325,7 +325,7 @@ jobs:
     secrets: inherit
     # with:
     #   include-mule-ee-repo: false
-    #   java-distribution: adopt-hotspot
+    #   java-distribution: temurin
     #   java-version: 8
     #   include-test-results: true
     #   maven-args: -X
@@ -336,7 +336,7 @@ jobs:
     secrets: inherit
     with:
       app-version: ${{ needs.Build-Maven.outputs.app-version }}
-    #   java-distribution: adopt-hotspot
+    #   java-distribution: temurin
     #   java-version: 8
     #   publish-maven-central: true
     #   maven-args: -X
@@ -348,7 +348,7 @@ jobs:
     secrets: inherit
     with:
       app-version: ${{ needs.Build-Maven.outputs.app-version }}
-    #   java-distribution: adopt-hotspot
+    #   java-distribution: temurin
     #   java-version: 8
     #   maven-args: -X
     #   pr-reviewers: adesjardin, manikmagar, kkingavio
@@ -377,7 +377,7 @@ jobs:
     secrets: inherit
     with:
       include-mule-ee-repo: true
-    #   java-distribution: adopt-hotspot
+    #   java-distribution: temurin
     #   java-version: 8
     #   include-test-results: true
     #   maven-args: -X
@@ -389,7 +389,7 @@ jobs:
     with:
       app-version: ${{ needs.Build-Maven.outputs.app-version }}
       publish-maven-central: true
-    #   java-distribution: adopt-hotspot
+    #   java-distribution: temurin
     #   java-version: 8
     #   maven-args: -X
     #   main-branch: main
@@ -400,7 +400,7 @@ jobs:
     secrets: inherit
     with:
       app-version: ${{ needs.Build-Maven.outputs.app-version }}
-    #   java-distribution: adopt-hotspot
+    #   java-distribution: temurin
     #   java-version: 8
     #   maven-args: -X
     #   main-branch: main
@@ -428,7 +428,7 @@ jobs:
     secrets: inherit
     # with:
     #   include-mule-ee-repo: false
-    #   java-distribution: adopt-hotspot
+    #   java-distribution: temurin
     #   java-version: 8
     #   include-test-results: true
     #   gradle-args: -X
@@ -439,7 +439,7 @@ jobs:
     secrets: inherit
     with:
       app-version: ${{ needs.Build-Gradle.outputs.app-version }}
-    #   java-distribution: adopt-hotspot
+    #   java-distribution: temurin
     #   java-version: 8
     #   gradle-args: -X
     #   main-branch: main
@@ -450,7 +450,7 @@ jobs:
     secrets: inherit
     with:
       app-version: ${{ needs.Build-Gradle.outputs.app-version }}
-    #   java-distribution: adopt-hotspot
+    #   java-distribution: temurin
     #   java-version: 8
     #   main-branch: main
     #   version-project: mule-linter-core
@@ -510,7 +510,7 @@ jobs:
 | Variable               | Description                                                                                     | Type    | Required | Default       | Input/Output |
 |------------------------|-------------------------------------------------------------------------------------------------|---------|----------|---------------|--------------|
 | `include-mule-ee-repo` | Adds the Mule EE repo to settings.xml for java setup.  This is needed for mule plugin projects. | boolean | false    | false         | input        |
-| `java-distribution`    | The Java Distribution to use                                                                    | string  | false    | adopt-hotspot | input        |
+| `java-distribution`    | The Java Distribution to use                                                                    | string  | false    | temurin | input        |
 | `java-version`         | The Java Version to use                                                                         | string  | false    | 8             | input        |
 | `include-test-results` | A flag to run publish-unit-test-result                                                          | boolean | false    | true          | input        |
 | `maven-args`           | Maven arguments appended to maven calls                                                         | string  | false    | n/a           | input        |
@@ -526,7 +526,7 @@ jobs:
 |-------------------------|---------------------------------------------------------------------|---------|----------|---------------|--------------|
 | `app-version`           | Application version to release                                      | string  | true     | n/a           | input        |
 | `publish-maven-central` | Publish artifact to maven central, enable this for mule-plugins     | boolean | false    | false         | input        |
-| `java-distribution`     | The Java Distribution to use                                        | string  | false    | adopt-hotspot | input        |
+| `java-distribution`     | The Java Distribution to use                                        | string  | false    | temurin | input        |
 | `java-version`          | The Java Version to use                                             | string  | false    | 8             | input        |
 | `main-branch`           | Main branch name, allows override for repos that still use ‘master’ | string  | false    | main          | input        |
 | `maven-args`            | Maven arguments appended to maven calls                             | string  | false    | n/a           | input        |
@@ -619,7 +619,7 @@ Distribution Management section -
 | Variable            | Description                                                         | Type   | Required | Default                           | Input/Output |
 |---------------------|---------------------------------------------------------------------|--------|----------|-----------------------------------|--------------|
 | `app-version`       | Application version that was released                               | string | true     | n/a                               | input        |
-| `java-distribution` | The Java Distribution to use                                        | string | false    | adopt-hotspot                     | input        |
+| `java-distribution` | The Java Distribution to use                                        | string | false    | temurin                     | input        |
 | `java-version`      | The Java Version to use                                             | string | false    | 8                                 | input        |
 | `main-branch`       | Main branch name, allows override for repos that still use ‘master’ | string | false    | main                              | input        |
 | `pr-reviewers`      | Users to be included in the post-release pull request               | string | false    | adesjardin, manikmagar, kkingavio | input        |
@@ -632,7 +632,7 @@ Distribution Management section -
 
 | Variable               | Description                                                                       | Type    | Required | Default       | Input/Output |
 |------------------------|-----------------------------------------------------------------------------------|---------|----------|---------------|--------------|
-| `java-distribution`    | The Java Distribution to use                                                      | string  | false    | adopt-hotspot | input        |
+| `java-distribution`    | The Java Distribution to use                                                      | string  | false    | temurin | input        |
 | `java-version`         | The Java Version to use                                                           | string  | false    | 8             | input        |
 | `include-test-results` | A flag to run publish-unit-test-result                                            | boolean | false    | true          | input        |
 | `version-project`      | For use with multi-module projects, this is used to determine application version | boolean | false    | n/a           | input        |
@@ -693,7 +693,7 @@ or publication succeeds.
 | Variable            | Description                                                         | Type   | Required | Default       | Input/Output |
 |---------------------|---------------------------------------------------------------------|--------|----------|---------------|--------------|
 | `app-version`       | Application version to release                                      | string | true     | n/a           | input        |
-| `java-distribution` | The Java Distribution to use                                        | string | false    | adopt-hotspot | input        |
+| `java-distribution` | The Java Distribution to use                                        | string | false    | temurin | input        |
 | `java-version`      | The Java Version to use                                             | string | false    | 8             | input        |
 | `main-branch`       | Main branch name, allows override for repos that still use ‘master’ | string | false    | main          | input        |
 | `gradle-args`       | Gradle arguments appended to gradle calls                           | string | false    | n/a           | input        |
@@ -723,7 +723,7 @@ not a filesystem path. No organization secret values need to be copied or expose
 | Variable            | Description                                                                       | Type    | Required | Default                           | Input/Output |
 |---------------------|-----------------------------------------------------------------------------------|---------|----------|-----------------------------------|--------------|
 | `app-version`       | Application version that was released                                             | string  | true     | n/a                               | input        |
-| `java-distribution` | The Java Distribution to use                                                      | string  | false    | adopt-hotspot                     | input        |
+| `java-distribution` | The Java Distribution to use                                                      | string  | false    | temurin                     | input        |
 | `java-version`      | The Java Version to use                                                           | string  | false    | 8                                 | input        |
 | `main-branch`       | Main branch name, allows override for repos that still use ‘master’               | string  | false    | main                              | input        |
 | `version-project`   | For use with multi-module projects, this is used to determine application version | boolean | false    | n/a                               | input        |
