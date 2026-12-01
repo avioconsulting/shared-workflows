@@ -63,7 +63,10 @@ jobs:
           fetch-depth: '0'
           submodules: 'recursive'
 
+      # A pom-packaging project stages no JARs, and central-publishing-maven-plugin
+      # builds its bundle from the local build rather than downloaded artifacts.
       - name: Download Build Artifacts (JARs only)
+        if: ${{ !inputs.publish-maven-central }}
         uses: actions/download-artifact@v8
         with:
           name: build-artifacts
