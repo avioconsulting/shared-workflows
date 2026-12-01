@@ -41,13 +41,13 @@ jobs:
     if: ${{ github.event_name != 'pull_request' && (inputs.dry-run || github.ref == format('refs/heads/{0}', inputs.main-branch)) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: '0'
           submodules: 'recursive'
 
       - name: Set up JDK
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: ${{ inputs.java-distribution }}
           java-version: ${{ inputs.java-version }}
@@ -57,7 +57,7 @@ jobs:
         run: ./gradlew publish ${{ inputs.gradle-args }}
 
       - name: JReleaser full-Release
-        uses: jreleaser/release-action@2.5.0
+        uses: jreleaser/release-action@90ac653bb9c79d11179e65d81499f3f34527dcd5 # 2.5.0
         env:
           JRELEASER_VERSION: '1.26.0'
           JRELEASER_PROJECT_VERSION: ${{ inputs.app-version }}
@@ -77,7 +77,7 @@ jobs:
           arguments: ${{ inputs.dry-run && 'full-release --dry-run' || 'full-release' }}
 
       - name: JReleaser release output
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ${{ inputs.dry-run && 'jreleaser-dry-run' || 'jreleaser-release' }}

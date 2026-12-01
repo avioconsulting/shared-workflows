@@ -34,7 +34,7 @@ jobs:
       issues: write
     steps:
       - name: Authorize requester
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const username = context.payload.sender.login;
@@ -62,7 +62,7 @@ jobs:
       id-token: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -86,7 +86,7 @@ jobs:
 
       - name: Run Claude Code - Analyze
         id: analyze
-        uses: anthropics/claude-code-action@v1 # v1 with WIF
+        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
         env:
           # Keeps credentials out of every subprocess Claude starts.
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1'

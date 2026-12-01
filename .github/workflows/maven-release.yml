@@ -58,7 +58,7 @@ jobs:
       MAVEN_PUBLISH_PASSWORD: ${{ secrets.MAVEN_PUBLISH_PASSWORD }}
       MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: '0'
           submodules: 'recursive'
@@ -67,7 +67,7 @@ jobs:
       # builds its bundle from the local build rather than downloaded artifacts.
       - name: Download Build Artifacts (JARs only)
         if: ${{ !inputs.publish-maven-central }}
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-artifacts
           path: target
@@ -76,7 +76,7 @@ jobs:
         run: ls -R
 
       - name: Set up JDK for maven deployment credentials
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: ${{ env.MAVEN_PUBLISH_USERNAME != '' }}
         with:
           distribution: ${{ inputs.java-distribution }}
@@ -94,7 +94,7 @@ jobs:
         run: ./mvnw --no-transfer-progress deploy -Drelease=true -DskipTests=true -DskipITs=true ${{ inputs.maven-args }}
 
       - name: JReleaser full-Release
-        uses: jreleaser/release-action@2.5.0
+        uses: jreleaser/release-action@90ac653bb9c79d11179e65d81499f3f34527dcd5 # 2.5.0
         env:
           JRELEASER_PROJECT_VERSION: ${{ inputs.app-version }}
           JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -109,7 +109,7 @@ jobs:
           arguments: full-release
 
       - name: JReleaser release output
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: jreleaser-release

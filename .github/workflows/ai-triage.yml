@@ -63,7 +63,7 @@ jobs:
     steps:
       - name: Authorize requester
         id: auth
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const isCommand = context.eventName === 'issue_comment';
@@ -103,7 +103,7 @@ jobs:
       id-token: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -131,7 +131,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: Triage with Claude Code
-        uses: anthropics/claude-code-action@v1 # v1 with WIF
+        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
         env:
           GH_TOKEN: ${{ github.token }} # read-only (issues: read), used for duplicate search
         with:
@@ -219,7 +219,7 @@ jobs:
           cp "$d/triage.json" "$d/triage-comment.md" "$RUNNER_TEMP/triage-handoff/"
 
       - name: Upload triage handoff
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ai-triage
           path: ${{ runner.temp }}/triage-handoff/
@@ -235,13 +235,13 @@ jobs:
       issues: write
     steps:
       - name: Download triage handoff
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ai-triage
           path: ${{ runner.temp }}/triage-handoff
 
       - name: Publish triage
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MODE: ${{ needs.Gate.outputs.mode }}
           CLASSIFICATION_LABELS: ${{ inputs.classification-labels }}

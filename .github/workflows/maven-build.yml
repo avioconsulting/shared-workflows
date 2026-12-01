@@ -50,13 +50,13 @@ jobs:
       version: ${{ steps.set-version.outputs.version }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: '0'
           submodules: 'recursive'
 
       - name: Set up JDK for build and unit test with Mule EE
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: ${{ inputs.include-mule-ee-repo }}
         with:
           distribution: ${{ inputs.java-distribution }}
@@ -67,7 +67,7 @@ jobs:
           server-password-env-var: MULE_EE_PASSWORD
 
       - name: Set up JDK for build and unit test
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: ${{ !inputs.include-mule-ee-repo }}
         with:
           distribution: ${{ inputs.java-distribution }}
@@ -92,7 +92,7 @@ jobs:
         run: ./mvnw --no-transfer-progress -P release deploy -DskipTests=true -DskipITs=true ${{ inputs.maven-args }}
 
       - name: Publish Test Results
-        uses: EnricoMi/publish-unit-test-result-action@v2.25.0
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
         if: ${{ !cancelled() && inputs.include-test-results }}
         with:
           check_run: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -103,7 +103,7 @@ jobs:
             */target/surefire-reports/*.xml
 
       - name: Upload Build Artifacts (JARs and Maven Staging Repo)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-artifacts
           path: |
