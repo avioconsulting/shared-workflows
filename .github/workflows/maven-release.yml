@@ -13,10 +13,10 @@ on:
         type: boolean
         default: false
       java-distribution:
-        description: The Java Distribution to use, default 'adopt-hotspot'
+        description: The Java Distribution to use, default 'temurin'
         required: false
         type: string
-        default: adopt-hotspot
+        default: temurin
       java-version:
         description: The Java Version to use, default '8'
         required: false
