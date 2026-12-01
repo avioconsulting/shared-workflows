@@ -533,7 +533,7 @@ jobs:
     uses: avioconsulting/shared-workflows/.github/workflows/maven-build.yml@main
     secrets: inherit
     # with:
-    #   include-mule-ee-repo: false
+    #   include-avio-jfrog-repo: false
     #   java-distribution: temurin
     #   java-version: 8
     #   include-test-results: true
@@ -585,7 +585,7 @@ jobs:
     uses: avioconsulting/shared-workflows/.github/workflows/maven-build.yml@main
     secrets: inherit
     with:
-      include-mule-ee-repo: true
+      include-avio-jfrog-repo: true
     #   java-distribution: temurin
     #   java-version: 8
     #   include-test-results: true
@@ -716,9 +716,17 @@ jobs:
 * Runs on any branches defined by the project build.yml, which should include `main`, `chore/*`, `feat/*`
 * Executes initial setup, then `.mvnw compile`, `.mvnw verify` and then publishes the unit test results
 
+Set `include-avio-jfrog-repo: true` for builds that resolve AVIO releases,
+Mule EE artifacts, or both. Use `secrets: inherit` to pass `JFROG_USER` and
+`JFROG_PASSWORD` to the reusable workflow. Maven uses this pair for the
+`avio-releases` server and the AVIO JFrog mirror of `mulesoft-ee-releases`.
+Keep the repository declarations in your Maven project; the mirror matches
+the exact repository ID `mulesoft-ee-releases`.
+
 | Variable               | Description                                                                                     | Type    | Required | Default       | Input/Output |
 |------------------------|-------------------------------------------------------------------------------------------------|---------|----------|---------------|--------------|
-| `include-mule-ee-repo` | Adds the Mule EE repo to settings.xml for java setup.  This is needed for mule plugin projects. | boolean | false    | false         | input        |
+| `include-avio-jfrog-repo` | Configures AVIO JFrog authentication for `avio-releases` and mirrors `mulesoft-ee-releases` through AVIO JFrog. | boolean | false | false | input |
+| `include-mule-ee-repo` | Deprecated alias for `include-avio-jfrog-repo`. Setting either or both flags to `true` enables the same configuration. | boolean | false | false | input |
 | `java-distribution`    | The Java Distribution to use                                                                    | string  | false    | temurin | input        |
 | `java-version`         | The Java Version to use                                                                         | string  | false    | 8             | input        |
 | `include-test-results` | A flag to run publish-unit-test-result                                                          | boolean | false    | true          | input        |
