@@ -12,6 +12,8 @@ on:
       JRELEASER_GPG_PASSPHRASE: {required: false}
       OSSRH_USERNAME: {required: false}
       OSSRH_PASSWORD: {required: false}
+      JFROG_USER: {required: false}
+      JFROG_PASSWORD: {required: false}
     inputs:
       app-version:
         description: Application version to release
@@ -19,6 +21,13 @@ on:
         type: string
       publish-maven-central:
         description: Publish artifact to maven central, enable this for mule plugins
+        required: false
+        type: boolean
+        default: false
+      publish-internal:
+        description: >-
+          Publish to AVIO's internal JFrog repository (server ID avio-releases) using
+          JFROG_USER/JFROG_PASSWORD, instead of signing and publishing to Maven Central.
         required: false
         type: boolean
         default: false
@@ -57,27 +66,30 @@ jobs:
       MAVEN_PUBLISH_USERNAME: ${{ secrets.MAVEN_PUBLISH_USERNAME }}
       MAVEN_PUBLISH_PASSWORD: ${{ secrets.MAVEN_PUBLISH_PASSWORD }}
       MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+      AVIO_REPO_USER: ${{ secrets.JFROG_USER }}
+      AVIO_REPO_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: '0'
           submodules: 'recursive'
 
-      # A pom-packaging project stages no JARs, and central-publishing-maven-plugin
-      # builds its bundle from the local build rather than downloaded artifacts.
+      # Neither publishing path consumes the staged JARs: a pom-packaging project
+      # stages none, and both deploy paths rebuild from the local checkout.
       - name: Download Build Artifacts (JARs only)
-        if: ${{ !inputs.publish-maven-central }}
+        if: ${{ !inputs.publish-maven-central && !inputs.publish-internal }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-artifacts
           path: target
 
       - name: Display structure of downloaded files
+        if: ${{ !inputs.publish-maven-central && !inputs.publish-internal }}
         run: ls -R
 
       - name: Set up JDK for maven deployment credentials
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: ${{ env.MAVEN_PUBLISH_USERNAME != '' }}
+        if: ${{ !inputs.publish-internal && env.MAVEN_PUBLISH_USERNAME != '' }}
         with:
           distribution: ${{ inputs.java-distribution }}
           java-version: ${{ inputs.java-version }}
@@ -88,10 +100,28 @@ jobs:
           gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           gpg-passphrase-env-var: MAVEN_GPG_PASSPHRASE
 
+      # Internal artifacts go to AVIO's JFrog and are not signed; Maven Central
+      # requires signatures, an internal repository does not.
+      - name: Set up JDK for internal deployment credentials
+        uses: actions/setup-java@v6
+        if: ${{ inputs.publish-internal && env.AVIO_REPO_USER != '' }}
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+          cache: maven
+          server-id: avio-releases
+          server-username-env-var: AVIO_REPO_USER
+          server-password-env-var: AVIO_REPO_PASSWORD
+
       - name: Publish to Maven Central
         id: publish-to-maven-central
-        if: ${{ inputs.publish-maven-central }}
+        if: ${{ inputs.publish-maven-central && !inputs.publish-internal }}
         run: ./mvnw --no-transfer-progress deploy -Drelease=true -DskipTests=true -DskipITs=true ${{ inputs.maven-args }}
+
+      - name: Publish to AVIO internal repository
+        id: publish-internal
+        if: ${{ inputs.publish-internal }}
+        run: ./mvnw --no-transfer-progress deploy -Drelease=false -Drelease-internal=true -DskipTests=true -DskipITs=true ${{ inputs.maven-args }}
 
       - name: JReleaser full-Release
         uses: jreleaser/release-action@90ac653bb9c79d11179e65d81499f3f34527dcd5 # 2.5.0

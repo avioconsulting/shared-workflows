@@ -735,6 +735,7 @@ jobs:
 |-------------------------|---------------------------------------------------------------------|---------|----------|---------------|--------------|
 | `app-version`           | Application version to release                                      | string  | true     | n/a           | input        |
 | `publish-maven-central` | Publish artifact to maven central, enable this for mule-plugins     | boolean | false    | false         | input        |
+| `publish-internal`      | Publish to AVIO's internal JFrog repository (server ID `avio-releases`) instead of signing and publishing to Maven Central | boolean | false    | false         | input        |
 | `java-distribution`     | The Java Distribution to use                                        | string  | false    | temurin | input        |
 | `java-version`          | The Java Version to use                                             | string  | false    | 8             | input        |
 | `main-branch`           | Main branch name, allows override for repos that still use ‘master’ | string  | false    | main          | input        |
