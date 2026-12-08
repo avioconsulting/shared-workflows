@@ -3,7 +3,7 @@ A repository to store the Github Actions shared workflows
 
 ## AI framework maintenance
 
-The Triage, Analyze, and Fix workflows use the official
+The Triage, Analyze, Fix, and Review workflows use the official
 [Claude Code Action](https://github.com/anthropics/claude-code-action/tree/main/examples).
 
 | Workflow | Trigger in the calling repository | Result |
@@ -11,7 +11,8 @@ The Triage, Analyze, and Fix workflows use the official
 | `ai-triage.yml` | Issue opened by a user with write access, or a new issue comment starting with `@claude triage` from one | Labels and a concise triage comment |
 | `ai-analyze.yml` | New human-authored issue comment starting with `@claude analyze` | Analysis comment |
 | `ai-fix.yml` | New human-authored issue comment starting with `@claude fix` or `@claude implement` | Branch and draft PR, or an issue reply if blocked |
-| `ai-maintenance.yml` | Recommended entry point: issue opened or any new issue comment | Routes to the three workflows above |
+| `ai-review.yml` | PR opened, reopened, ready for review, or updated by a user with write access; or `@claude review` from one | Advisory PR review; does not approve or request changes |
+| `ai-maintenance.yml` | Recommended entry point for issue workflows: issue opened or any new issue comment | Routes to Triage, Analyze, or Fix |
 
 ### Setup
 
@@ -21,14 +22,17 @@ The Triage, Analyze, and Fix workflows use the official
    Match the `https://api.anthropic.com` audience, approved calling repositories and
    their protected default branches, and the exact reusable `job_workflow_ref`
    (including the shared workflow ref). Match `event_name` to `issue_comment` for
-   Analyze and Fix. Triage runs on both `issues` and `issue_comment`; because
-   `claims` matches one exact value, allow both with the rule's CEL `condition`:
-   `claims.event_name in ['issues', 'issue_comment']`. Configure workspace
-   spending limits.
+   Analyze and Fix. Triage runs on both `issues` and `issue_comment`, and Review
+   runs on both `pull_request_target` and `issue_comment`; because `claims`
+   matches one exact value, allow both with each rule's CEL `condition`, for
+   example `claims.event_name in ['issues', 'issue_comment']` for Triage or
+   `claims.event_name in ['pull_request_target', 'issue_comment']` for Review.
+   Configure workspace spending limits.
 2. In **Settings → Secrets and variables → Actions → Variables** of each
    **calling repository**, set `ANTHROPIC_ORGANIZATION_ID`,
    `ANTHROPIC_TRIAGE_FEDERATION_RULE_ID`, `ANTHROPIC_ANALYZE_FEDERATION_RULE_ID`,
-   and `ANTHROPIC_FIX_FEDERATION_RULE_ID` as applicable. These identifiers are
+   `ANTHROPIC_FIX_FEDERATION_RULE_ID`, and
+   `ANTHROPIC_REVIEW_FEDERATION_RULE_ID` as applicable. These identifiers are
    not secrets. Organization-level variables scoped to approved callers also work.
    Add `id-token: write` to each caller job below and remove its API-key mapping
    or `secrets: inherit` if no other secrets are needed. Pilot against a reviewed
@@ -63,6 +67,10 @@ A calling repository uses **one** of two approaches:
 | Turning a workflow off | `enable-triage` / `enable-analyze` / `enable-fix: false` | Omit or disable that caller |
 | Model input | `triage-model`, `analyze-model`, `fix-model` | `claude-model` on each workflow |
 | Federation rules | Same for both: one rule per workflow, matching `ai-triage.yml`, `ai-analyze.yml`, or `ai-fix.yml` | |
+
+AI Review has a separate caller because it subscribes to pull request events;
+`ai-maintenance.yml` does not route reviews. See
+[Pull request reviews](#pull-request-reviews).
 
 Do not combine the approaches for the same workflow in one repository. If both
 an entry-point caller and an individual caller handle the same command, the agent
@@ -249,6 +257,53 @@ Each individual workflow accepts `claude-model` and `claude-show-full-output`;
 Triage also accepts `classification-labels`, `info-label`, and `triaged-label`,
 and Fix accepts `java-version`, `java-distribution`, and the JFrog secrets.
 
+#### Pull request reviews
+
+Create a dedicated `.github/workflows/ai-review.yml` caller. Keep the
+`pull_request_target` trigger: it runs in the trusted base context, and the
+shared workflow reads the PR diff without checking out or executing PR code.
+
+```yaml
+name: AI Pull Request Review
+run-name: >-
+  review #${{ github.event.pull_request.number || github.event.issue.number }}
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, synchronize]
+  issue_comment:
+    types: [created]
+jobs:
+  Review:
+    uses: avioconsulting/shared-workflows/.github/workflows/ai-review.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+```
+
+`ANTHROPIC_REVIEW_FEDERATION_RULE_ID` must reference a rule for the
+`ai-review.yml` `job_workflow_ref`, with `event_name` allowing both
+`pull_request_target` and `issue_comment`. Also set
+`ANTHROPIC_ORGANIZATION_ID`; no API-key secret or `secrets: inherit` is needed.
+
+The review paths are:
+
+| Trigger | Required access | Result |
+| --- | --- | --- |
+| PR opened, reopened, marked ready, or synchronized | PR author has write access or higher | Review the new head unless that commit was already reviewed |
+| PR conversation comment `@claude review [focus]` | PR author and commenter have write access or higher | Review the current head unless that commit was already reviewed |
+
+A draft PR is skipped until it is marked ready for review. A new push while a
+review is running cancels the stale run; a push after a completed review creates
+one review for the new commit. Publication rechecks the head SHA so a stale
+result is not posted. Remove `synchronize` from the caller if later commits
+should be reviewed only when a collaborator requests `@claude review`.
+
+Reviews are advisory GitHub `COMMENT` reviews only. They do not satisfy required
+approvals, wait for CI, or replace human review. The reviewer reads trusted base
+`AGENTS.md`/`CLAUDE.md` guidance and treats PR content as untrusted data. It does
+not run builds or tests.
+
 #### Common settings
 
 Fix defaults to Temurin Java 8. Set `java-version` to the version your project
@@ -294,6 +349,7 @@ Callers that override `model` must rename that input to `claude-model`.
 | `ai-triage.yml` | `classification-labels` (default `bug,enhancement,question`), `info-label` (default `need information`), `triaged-label` (default `ai-triaged`) | 12 | $1 | Gate: 5 minutes; Triage: 10 minutes; Publish: 5 minutes |
 | `ai-analyze.yml` | None | 20 | $3 | Gate: 5 minutes; Analyze: 20 minutes |
 | `ai-fix.yml` | `java-version` (default `8`), `java-distribution` (default `temurin`) | 30 | $6 | Gate: 5 minutes; Fix: 60 minutes; publication: 10 minutes |
+| `ai-review.yml` | `claude-model`, `claude-show-full-output` | 20 | $3 | Gate: 5 minutes; Review: 20 minutes; publication: 5 minutes |
 | `ai-maintenance.yml` | See [Option A](#option-a-single-entry-point) | Per routed workflow | Per routed workflow | Per routed workflow |
 
 `classification-labels` lists the labels the agent may choose as a classification.

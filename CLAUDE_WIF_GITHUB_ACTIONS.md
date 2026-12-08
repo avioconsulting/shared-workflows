@@ -1,8 +1,8 @@
 # Claude Workload Identity Federation (WIF) for GitHub Actions
 
-How direct Triage, Analyze, and Fix authenticate to the Claude API without a
-static `ANTHROPIC_API_KEY`. The separate gh-aw triage workflow still uses an API
-key.
+How direct Triage, Analyze, Fix, and PR Review authenticate to the Claude API
+without a static `ANTHROPIC_API_KEY`. The separate gh-aw triage workflow still
+uses an API key.
 
 ## Overview
 
@@ -33,8 +33,14 @@ The workflows are called from consumer repos with `on: workflow_call`. The OIDC 
 | Triage | `issues` or `issue_comment` (via `condition`) | `avioconsulting/shared-workflows/.github/workflows/ai-triage.yml@refs/heads/main` | `ANTHROPIC_TRIAGE_FEDERATION_RULE_ID` |
 | Analyze | `issue_comment` | `avioconsulting/shared-workflows/.github/workflows/ai-analyze.yml@refs/heads/main` | `ANTHROPIC_ANALYZE_FEDERATION_RULE_ID` |
 | Fix | `issue_comment` | `avioconsulting/shared-workflows/.github/workflows/ai-fix.yml@refs/heads/main` | `ANTHROPIC_FIX_FEDERATION_RULE_ID` |
+| Review | `pull_request_target` or `issue_comment` (via `condition`) | `avioconsulting/shared-workflows/.github/workflows/ai-review.yml@refs/heads/main` | `ANTHROPIC_REVIEW_FEDERATION_RULE_ID` |
 
-All these events run on the caller's default-branch ref, so `sub` can be identical for runs from the same repository. Restrict the caller to approved repositories and protected default branches. An earlier rule for the combined workflow does not match the Analyze or Fix path.
+Triage, Analyze, Fix, and `@claude review` run on the caller's default-branch
+ref. Review's `pull_request_target` runs use the PR's base branch. Restrict the
+caller to approved repositories and protected branches, and allow each approved
+review target branch (for example, `main`) in the Review rule; do not broaden
+the rule to all refs for unreviewed branches. An earlier rule for the combined
+workflow does not match the Analyze or Fix path.
 
 ## 1. Anthropic setup (Claude Console)
 
@@ -78,14 +84,18 @@ Controls which workflow runs may obtain a token. Single-repo example:
 
 ### Federation rules for the shared workflows (one per workflow)
 
-The `sub` claim alone cannot distinguish Triage, Analyze, and Fix. Create a
-separate rule for each enabled workflow (up to three), and match its exact
-`job_workflow_ref` and `event_name`. Triage runs on both `issues` (issue opened)
-and `issue_comment` (`@claude triage`). `match.claims` matches exactly one string
-value, so remove `event_name` from `claims` and allow both values in
-`match.condition`, a CEL expression over `claims` that must also pass. The examples below show one approved
-caller; constrain additional callers and their protected default branches
-explicitly rather than allowing the entire organization.
+The `sub` claim alone cannot distinguish Triage, Analyze, Fix, and Review.
+Create a separate rule for each enabled workflow (up to four), and match its
+exact `job_workflow_ref` and `event_name`. Triage runs on both `issues` (issue
+opened) and `issue_comment` (`@claude triage`); Review runs on both
+`pull_request_target` (PR events) and `issue_comment` (`@claude review`).
+`match.claims` matches exactly one string value, so remove `event_name` from
+`claims` and allow both values in `match.condition`, a CEL expression over
+`claims` that must also pass, for example
+`claims.event_name in ['pull_request_target', 'issue_comment']` for Review.
+The examples below show one approved caller; constrain additional callers and
+their protected default branches explicitly rather than allowing the entire
+organization.
 
 **Triage rule** — `ANTHROPIC_TRIAGE_FEDERATION_RULE_ID`
 
@@ -169,6 +179,7 @@ Store the IDs as repository or organization **variables** (not secrets):
 | `ANTHROPIC_TRIAGE_FEDERATION_RULE_ID` | `fdrl_...` (triage rule) |
 | `ANTHROPIC_ANALYZE_FEDERATION_RULE_ID` | `fdrl_...` (Analyze rule) |
 | `ANTHROPIC_FIX_FEDERATION_RULE_ID` | `fdrl_...` (Fix rule) |
+| `ANTHROPIC_REVIEW_FEDERATION_RULE_ID` | `fdrl_...` (Review rule) |
 
 **Caller workflows must grant `id-token: write`.** A reusable workflow cannot
 get more permissions than its caller grants. In each workflow, only the agent job
@@ -294,4 +305,4 @@ Rule-scoping guidance:
 - [Workload Identity Federation overview](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation)
 - [GitHub OIDC subject claims](https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect#example-subject-claims)
 - `claude-code-action` docs: `docs/setup.md` → Workload Identity Federation
-- Implementation: [Triage](.github/workflows/ai-triage.yml), [Analyze](.github/workflows/ai-analyze.yml), and [Fix](.github/workflows/ai-fix.yml)
+- Implementation: [Triage](.github/workflows/ai-triage.yml), [Analyze](.github/workflows/ai-analyze.yml), [Fix](.github/workflows/ai-fix.yml), and [Review](.github/workflows/ai-review.yml)
