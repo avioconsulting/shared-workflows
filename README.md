@@ -12,7 +12,7 @@ The Triage, Analyze, Fix, and Review workflows use the official
 | `ai-analyze.yml` | New human-authored issue comment starting with `@claude analyze` | Analysis comment |
 | `ai-fix.yml` | New human-authored issue comment starting with `@claude fix` or `@claude implement` | Branch and draft PR, or an issue reply if blocked |
 | `ai-review.yml` | PR opened, reopened, ready for review, or updated by a user with write access; or `@claude review` from one | Advisory PR review; does not approve or request changes |
-| `ai-maintenance.yml` | Recommended entry point for issue workflows: issue opened or any new issue comment | Routes to Triage, Analyze, or Fix |
+| `ai-maintenance.yml` | Recommended entry point for issue workflows: issue opened or any new issue/PR conversation comment | Routes to Triage, Analyze, Fix, or Review |
 
 ### Setup
 
@@ -61,29 +61,31 @@ A calling repository uses **one** of two approaches:
 
 | | Option A: single entry point (recommended) | Option B: individual workflows |
 | --- | --- | --- |
-| Caller files | One, calling `ai-maintenance.yml` | One per workflow, calling `ai-triage.yml`, `ai-analyze.yml`, and/or `ai-fix.yml` |
+| Caller files | One, calling `ai-maintenance.yml`; add a PR-event review caller only for automatic PR lifecycle reviews | One per workflow, calling `ai-triage.yml`, `ai-analyze.yml`, `ai-fix.yml`, and/or `ai-review.yml` |
 | Command names in the caller | Only in the optional, cosmetic [`run-name`](#run-titles-run-name) | Only in an optional, cosmetic `run-name` |
 | Runs per issue comment | One | One per caller; callers for other commands show as skipped |
-| Turning a workflow off | `enable-triage` / `enable-analyze` / `enable-fix: false` | Omit or disable that caller |
-| Model input | `triage-model`, `analyze-model`, `fix-model` | `claude-model` on each workflow |
-| Federation rules | Same for both: one rule per workflow, matching `ai-triage.yml`, `ai-analyze.yml`, or `ai-fix.yml` | |
+| Turning a workflow off | `enable-triage` / `enable-analyze` / `enable-fix` / `enable-review: false` | Omit or disable that caller |
+| Model input | `triage-model`, `analyze-model`, `fix-model`, `review-model` | `claude-model` on each workflow |
+| Federation rules | Same for both: one rule per workflow, matching `ai-triage.yml`, `ai-analyze.yml`, `ai-fix.yml`, or `ai-review.yml` | |
 
-AI Review has a separate caller because it subscribes to pull request events;
-`ai-maintenance.yml` does not route reviews. See
-[Pull request reviews](#pull-request-reviews).
+`@claude review` PR conversation comments are routed by either entry point. With
+Option A, `ai-maintenance.yml` handles those comments automatically; a dedicated
+review caller is needed only for automatic reviews on pull request lifecycle
+events. With Option B, the dedicated review caller can handle both event types.
+See [Pull request reviews](#pull-request-reviews).
 
 Do not combine the approaches for the same workflow in one repository. If both
 an entry-point caller and an individual caller handle the same command, the agent
-runs twice: two triage comments, or two fix runs competing for the same branch.
-Either way, each workflow's `Gate` job matches the exact command, filters on
-`author_association`, and checks write access, so routing in the caller never
+runs twice: two triage comments, two fix runs competing for the same branch, or
+two review runs competing for the same commit. Either way, each workflow's `Gate`
+job matches the exact command and checks access, so routing in the caller never
 grants access on its own.
 
 #### Option A: single entry point
 
 Create a single `.github/workflows/ai-maintenance.yml` in the framework repository.
 It calls the shared [`ai-maintenance.yml`](.github/workflows/ai-maintenance.yml)
-entry point, which routes each event to Triage, Analyze, or Fix. Command routing
+entry point, which routes each event to Triage, Analyze, Fix, or Review. Command routing
 and authorization live only in the shared workflows, and each opened issue or new
 comment creates one workflow run. (GitHub cannot filter `issue_comment` events by comment text,
 so separate callers would each start a skipped run for every comment.)
@@ -98,6 +100,7 @@ run-name: >-
     (startsWith(github.event.comment.body, '@claude analyze') && format('analyze #{0}', github.event.issue.number)) ||
     (startsWith(github.event.comment.body, '@claude fix') && format('fix #{0}', github.event.issue.number)) ||
     (startsWith(github.event.comment.body, '@claude implement') && format('implement #{0}', github.event.issue.number)) ||
+    (startsWith(github.event.comment.body, '@claude review') && format('review #{0}', github.event.issue.number)) ||
     format('comment #{0}', github.event.issue.number)
   }}
 on:
@@ -160,16 +163,16 @@ even though no job runs.
 to see which job ran (for example `AI / Analyze / Gate`). The same technique works
 for Option B callers.
 
-The caller grants the union of permissions the three workflows need. Each job
-inside the entry point, and each job inside Triage, Analyze, and Fix, declares
+The caller grants the union of permissions the workflows need. Each job inside
+the entry point, and each job inside Triage, Analyze, Fix, and Review, declares
 its own narrower permissions, as listed under
 [Assistant commands and permissions](#assistant-commands-and-permissions).
-The entry point only routes events: each workflow's `Gate` job still matches the
-exact command, filters on `author_association`, and checks write access.
+The entry point only routes events: each workflow's `Gate` job still enforces its
+own command matching and authorization checks.
 
 Federation rules stay per workflow. A job's OIDC `job_workflow_ref` names the
 workflow file that defines the job, so the agent jobs should still present
-`ai-triage.yml`, `ai-analyze.yml`, or `ai-fix.yml`, not `ai-maintenance.yml`.
+`ai-triage.yml`, `ai-analyze.yml`, `ai-fix.yml`, or `ai-review.yml`, not `ai-maintenance.yml`.
 Confirm this in the token claims (Console authentication history) on the first
 run through the entry point.
 
@@ -177,8 +180,8 @@ run through the entry point.
 
 | Input | Default | Purpose |
 | --- | --- | --- |
-| `enable-triage`, `enable-analyze`, `enable-fix` | `true` | Turn a workflow off for this repository |
-| `triage-model` / `analyze-model` / `fix-model` | `claude-haiku-5-5` / `claude-sonnet-5-5` / `claude-sonnet-5-5` | Claude model per workflow |
+| `enable-triage`, `enable-analyze`, `enable-fix`, `enable-review` | `true` | Turn a workflow off for this repository |
+| `triage-model` / `analyze-model` / `fix-model` / `review-model` | `claude-haiku-5-5` / `claude-sonnet-5-5` / `claude-sonnet-5-5` / `claude-sonnet-5-5` | Claude model per workflow |
 | `classification-labels`, `info-label`, `triaged-label` | `bug,enhancement,question`, `need information`, `ai-triaged` | Triage labels |
 | `java-version`, `java-distribution` | `8`, `temurin` | JDK for Fix |
 | `claude-show-full-output` | `false` | Print the full agent transcript; also requires debug logging |
@@ -259,9 +262,14 @@ and Fix accepts `java-version`, `java-distribution`, and the JFrog secrets.
 
 #### Pull request reviews
 
-Create a dedicated `.github/workflows/ai-review.yml` caller. Keep the
-`pull_request_target` trigger: it runs in the trusted base context, and the
-shared workflow reads the PR diff without checking out or executing PR code.
+`@claude review [focus]` works in PR conversation comments through either entry
+point. Option A routes it automatically through `ai-maintenance.yml` when
+`enable-review` is `true`. Option B uses the dedicated review caller below.
+
+For automatic reviews on pull request lifecycle events, create a dedicated
+`.github/workflows/ai-review.yml` caller. Keep the `pull_request_target` trigger:
+it runs in the trusted base context, and the shared workflow reads the PR diff
+without checking out or executing PR code.
 
 ```yaml
 name: AI Pull Request Review
@@ -270,8 +278,6 @@ run-name: >-
 on:
   pull_request_target:
     types: [opened, reopened, ready_for_review, synchronize]
-  issue_comment:
-    types: [created]
 jobs:
   Review:
     uses: avioconsulting/shared-workflows/.github/workflows/ai-review.yml@main
@@ -280,6 +286,12 @@ jobs:
       pull-requests: write
       id-token: write
 ```
+
+Option B must also subscribe this caller to `issue_comment` with
+`types: [created]` so it handles `@claude review`. Option A must **not** add that
+trigger to the dedicated caller; its maintenance caller already routes PR
+conversation comments. If both entry points handle the same command, the review
+runs twice.
 
 `ANTHROPIC_REVIEW_FEDERATION_RULE_ID` must reference a rule for the
 `ai-review.yml` `job_workflow_ref`, with `event_name` allowing both
@@ -336,8 +348,9 @@ resolved credentials to files on the runner.
 ### Inputs and execution limits
 
 The individual workflows accept an optional `claude-model` input; through the
-entry point, use `triage-model`, `analyze-model`, or `fix-model`. Triage defaults
-to `claude-haiku-5-5`; Analyze and Fix default to `claude-sonnet-5-5`.
+entry point, use `triage-model`, `analyze-model`, `fix-model`, or `review-model`.
+Triage defaults to `claude-haiku-5-5`; Analyze, Fix, and Review default to
+`claude-sonnet-5-5`.
 To debug a run, set `claude-show-full-output: true` in the calling job's `with:`
 block and run the workflow with debug enabled. This optional boolean defaults to `false`. Full output includes tool
 results, which may contain sensitive data.
@@ -422,7 +435,7 @@ issue, to avoid noise on reporters' issues.
 
 ### Assistant commands and permissions
 
-Post one of these commands on an issue:
+Post one of these commands on an issue, or use `@claude review` on a pull request:
 
 | Command | Behavior |
 | --- | --- |
@@ -430,16 +443,19 @@ Post one of these commands on an issue:
 | `@claude analyze why this fails` | Investigate and comment (under 400 words) with a summary, linked evidence, assumptions, a file-level change plan, test cases, risks, and open questions |
 | `@claude fix this bug` | Make focused code changes, run relevant checks, and create a draft PR with an issue reply |
 | `@claude implement this feature` | Use the same workflow and checks to implement a feature |
+| `@claude review focus on compatibility` | On a PR conversation comment, post an advisory review of the current head |
 
-Each workflow's `Gate` job matches its supported commands at the very start of
-the comment, with no leading whitespace. Use the command by itself or add a
-literal space before optional task details; a tab or newline immediately after
-the command is not a separator. Matching is case-insensitive. A bare `@claude`,
-unsupported commands such as `@claude review`, and mentions elsewhere in the
-comment do not start an agent job.
+For issue commands, each workflow's `Gate` job matches its supported commands at
+the very start of the comment, with no leading whitespace. Use the command by
+itself or add a literal space before optional task details; a tab or newline
+immediately after the command is not a separator. Matching is case-insensitive.
+A bare `@claude`, unsupported commands, and mentions elsewhere in the comment do
+not start an agent job.
 
-Only newly created, human-authored **issue** comments are eligible. PR conversation
-comments, inline reviews, and comment edits are excluded.
+Only newly created, human-authored **issue** comments are eligible for the issue
+commands. Inline reviews and comment edits are excluded. `@claude review` instead
+runs only for a newly created, human-authored **PR conversation** comment; see
+[Pull request reviews](#pull-request-reviews).
 
 Authorization has two layers:
 
@@ -456,6 +472,10 @@ Authorization has two layers:
    with a run notice. The Claude Code Action also checks write access before running
    an agent.
 
+Review has its own Gate: `@claude review` requires write/admin access for both
+the commenter and the PR author; automatic PR-event reviews require write/admin
+access for the PR author. See [Pull request reviews](#pull-request-reviews).
+
 An org member whose membership is private may appear as `CONTRIBUTOR` and be
 skipped by the pre-filter. Verify on a pilot repository; if this happens, make the
 membership public or add `CONTRIBUTOR` to the pre-filter list.
@@ -464,13 +484,16 @@ Each job receives only the permissions it needs:
 
 | Job | Contents | Issues | Pull requests | OIDC |
 | --- | --- | --- | --- | --- |
-| Gate (all three workflows) | None | Write | None | No |
+| Gate (Triage, Analyze, Fix) | None | Write | None | No |
 | Triage | Read | Read | None | Yes |
 | Publish (Triage) | None | Write | None | No |
 | Analyze | Read | Write (posting step only) | None | Yes |
 | Fix | Read | Read | Read | Yes |
 | PublishFix | Write | Write | Write | No |
 | ReportFailure (Analyze and Fix) | None | Write | None | No |
+| Gate (Review) | Read | None | Read | No |
+| Review | Read | None | Read | Yes |
+| Publish (Review) | Read | None | Write | No |
 
 Same-run artifact downloads do not require an additional `actions: read` grant. All agents
 use explicit automation prompts, avoiding interactive branch setup. Checkout

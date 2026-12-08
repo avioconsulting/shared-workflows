@@ -1,9 +1,10 @@
 name: AI Pull Request Review
 
-# Reusable entry point for Claude PR reviews. Calling repositories subscribe to
-# pull_request_target and issue_comment events; this workflow performs its own
-# command matching, authorization, state checks, and per-commit deduplication.
-# The agent reads the PR diff as data and never checks out or executes PR code.
+# Reusable Claude PR review. Call it directly for pull request lifecycle events,
+# or route @claude review PR conversation comments through ai-maintenance.yml.
+# This workflow performs its own command matching, authorization, state checks,
+# and per-commit deduplication. The agent reads the PR diff as data and never
+# checks out or executes PR code.
 
 on:
   workflow_call:

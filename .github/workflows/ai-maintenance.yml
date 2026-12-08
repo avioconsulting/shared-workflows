@@ -1,9 +1,10 @@
 name: AI Maintenance
 
-# Single entry point for triage, analyze and fix. Calling repositories subscribe to
-# issues: [opened] and issue_comment: [created] and call only this workflow; command
-# routing lives here. Each called workflow's Gate job still matches the exact command,
-# filters on author_association and checks write access.
+# Single entry point for triage, analyze, fix and PR-comment reviews. Calling
+# repositories subscribe to issues: [opened] and issue_comment: [created] and call
+# this workflow for those events; command routing lives here. Each called
+# workflow's Gate still enforces its command and authorization checks. Automatic
+# reviews for pull request lifecycle events use the separate ai-review caller.
 
 on:
   workflow_call:
@@ -23,6 +24,11 @@ on:
         required: false
         type: boolean
         default: true
+      enable-review:
+        description: Run @claude review on pull request conversation comments
+        required: false
+        type: boolean
+        default: true
       triage-model:
         description: Claude model for triage
         required: false
@@ -35,6 +41,11 @@ on:
         default: claude-sonnet-5-5
       fix-model:
         description: Claude model for fix
+        required: false
+        type: string
+        default: claude-sonnet-5-5
+      review-model:
+        description: Claude model for pull request reviews
         required: false
         type: string
         default: claude-sonnet-5-5
@@ -135,3 +146,22 @@ jobs:
     secrets:
       JFROG_USER: ${{ secrets.JFROG_USER }}
       JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+  Review:
+    if: >-
+      inputs.enable-review &&
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      github.event.issue.pull_request &&
+      github.event.comment.user.type == 'User' && (
+        github.event.comment.body == '@claude review' ||
+        startsWith(github.event.comment.body, '@claude review ')
+      )
+    uses: ./.github/workflows/ai-review.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    with:
+      claude-model: ${{ inputs.review-model }}
+      claude-show-full-output: ${{ inputs.claude-show-full-output }}
