@@ -67,8 +67,8 @@ A calling repository uses **one** of two approaches:
 Do not combine the approaches for the same workflow in one repository. If both
 an entry-point caller and an individual caller handle the same command, the agent
 runs twice: two triage comments, or two fix runs competing for the same branch.
-Either way, each workflow's `Gate` job matches the exact command, filters on
-`author_association`, and checks write access, so routing in the caller never
+Either way, each workflow's `Gate` job matches the exact command and checks
+the sender's write access, so routing in the caller never
 grants access on its own.
 
 #### Option A: single entry point
@@ -157,7 +157,7 @@ inside the entry point, and each job inside Triage, Analyze, and Fix, declares
 its own narrower permissions, as listed under
 [Assistant commands and permissions](#assistant-commands-and-permissions).
 The entry point only routes events: each workflow's `Gate` job still matches the
-exact command, filters on `author_association`, and checks write access.
+exact command and checks write access.
 
 Federation rules stay per workflow. A job's OIDC `job_workflow_ref` names the
 workflow file that defines the job, so the agent jobs should still present
@@ -377,32 +377,23 @@ Post one of these commands on an issue:
 
 Each workflow's `Gate` job matches its supported commands at the very start of
 the comment, with no leading whitespace. Use the command by itself or add a
-literal space before optional task details; a tab or newline immediately after
-the command is not a separator. Matching is case-insensitive. A bare `@claude`,
+whitespace before optional task details. For any supported command, you can also
+put the command on its own first line and write the request below it. Matching
+is case-insensitive. A bare `@claude`,
 unsupported commands such as `@claude review`, and mentions elsewhere in the
 comment do not start an agent job.
 
 Only newly created, human-authored **issue** comments are eligible. PR conversation
 comments, inline reviews, and comment edits are excluded.
 
-Authorization has two layers:
+For an eligible event, `Gate` looks up the event sender's repository permission
+through the GitHub API: the issue opener for automatic triage, or the commenter
+for a command. Only `write` or `admin` can start an agent. The sender's reported
+`author_association` does not affect this decision.
 
-1. **Pre-filter in the job condition.** The `Gate` job runs only when the author's
-   `author_association` (the comment author, or the issue author for a newly
-   opened issue) is `OWNER`, `MEMBER`, or `COLLABORATOR`. Other authors are
-   skipped without starting a runner. This is not a permission check: members
-   and collaborators with read or triage access pass it.
-2. **Write-access check.** The `Gate` job's *Authorize requester* step, which is
-   the same in all three workflows, calls the GitHub API for the requester (the
-   event sender) and requires `write` or `admin` permission. For a command it
-   fails the run if the check fails, and otherwise adds an eyes reaction before
-   any agent job starts. For a newly opened issue, triage instead skips quietly
-   with a run notice. The Claude Code Action also checks write access before running
-   an agent.
-
-An org member whose membership is private may appear as `CONTRIBUTOR` and be
-skipped by the pre-filter. Verify on a pilot repository; if this happens, make the
-membership public or add `CONTRIBUTOR` to the pre-filter list.
+Gate adds an eyes reaction to an authorized command. A command from a sender
+without write access fails Gate; an issue opened by such a sender skips triage
+with a run notice. If the permission lookup errors, Gate fails and no agent runs.
 
 Each job receives only the permissions it needs:
 
@@ -497,9 +488,9 @@ labels, analysis, the fix branch, draft PR metadata, the issue reply, and the
 chosen CI triggering arrangement before relying on the workflow. Local workflow
 linting does not verify live GitHub/model execution.
 
-Triage, Analyze, and Fix use an `author_association` pre-filter, their own
-write-access check, and the Claude Code Action's built-in write-access checks.
-Confirm that a maintainer whose org membership is private is not skipped. Fix executes changed project code only through its sandboxed offline
+Triage, Analyze, and Fix use their own write-access check and the Claude Code
+Action's built-in write-access checks. Confirm that a writer can start an agent
+and a read-only user cannot. Fix executes changed project code only through its sandboxed offline
 verifier. Confirm on the pilot runner that the verifier cannot reach the network,
 the OIDC request variables, or the federation token/cache. Confirm an unapproved
 workflow ref is denied in Claude Console authentication history. Write-capable
