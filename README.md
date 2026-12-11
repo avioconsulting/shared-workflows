@@ -377,8 +377,9 @@ Post one of these commands on an issue:
 
 Each workflow's `Gate` job matches its supported commands at the very start of
 the comment, with no leading whitespace. Use the command by itself or add a
-literal space before optional task details; a tab or newline immediately after
-the command is not a separator. Matching is case-insensitive. A bare `@claude`,
+whitespace before optional task details. For any supported command, you can also
+put the command on its own first line and write the request below it. Matching
+is case-insensitive. A bare `@claude`,
 unsupported commands such as `@claude review`, and mentions elsewhere in the
 comment do not start an agent job.
 

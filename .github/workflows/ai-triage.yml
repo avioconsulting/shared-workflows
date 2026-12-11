@@ -33,55 +33,11 @@ jobs:
   # On issue opening, Gate checks the opener's write access. On a triage
   # command, it checks the commenter's access regardless of who opened the issue.
   Gate:
-    if: >-
-      (
-        github.event_name == 'issues' &&
-        github.event.action == 'opened' &&
-        github.event.issue.user.type == 'User'
-      ) || (
-        github.event_name == 'issue_comment' &&
-        github.event.action == 'created' &&
-        github.event.comment.user.type == 'User' &&
-        !github.event.issue.pull_request &&
-        (
-          github.event.comment.body == '@claude triage' ||
-          startsWith(github.event.comment.body, '@claude triage ')
-        )
-      )
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    uses: ./.github/workflows/ai-gate.yml
+    with:
+      workflow: triage
     permissions:
       issues: write
-    outputs:
-      allowed: ${{ steps.auth.outputs.allowed }}
-      mode: ${{ steps.auth.outputs.mode }}
-    steps:
-      - name: Authorize requester
-        id: auth
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const isCommand = context.eventName === 'issue_comment';
-            const username = context.payload.sender.login;
-            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...context.repo, username });
-            const allowed = ['admin', 'write'].includes(data.permission);
-            core.setOutput('mode', isCommand ? 'retriage' : 'initial');
-            core.setOutput('allowed', String(allowed));
-            if (!allowed) {
-              if (isCommand) {
-                core.setFailed(`${username} needs write access to run @claude triage.`);
-              } else {
-                core.notice(`Issue opened by ${username} without write access; a collaborator can comment @claude triage.`);
-              }
-              return;
-            }
-            if (isCommand) {
-              await github.rest.reactions.createForIssueComment({
-                ...context.repo,
-                comment_id: context.payload.comment.id,
-                content: 'eyes',
-              });
-            }
 
   Triage:
     needs: Gate

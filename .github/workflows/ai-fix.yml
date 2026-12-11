@@ -37,40 +37,15 @@ on:
 
 jobs:
   Gate:
-    if: >-
-      github.event_name == 'issue_comment' &&
-      github.event.action == 'created' &&
-      github.event.comment.user.type == 'User' &&
-      !github.event.issue.pull_request &&
-      (
-        github.event.comment.body == '@claude fix' ||
-        startsWith(github.event.comment.body, '@claude fix ') ||
-        github.event.comment.body == '@claude implement' ||
-        startsWith(github.event.comment.body, '@claude implement ')
-      )
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    uses: ./.github/workflows/ai-gate.yml
+    with:
+      workflow: fix
     permissions:
       issues: write
-    steps:
-      - name: Authorize requester
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const username = context.payload.sender.login;
-            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...context.repo, username });
-            if (!['admin', 'write'].includes(data.permission)) {
-              core.setFailed(`${username} needs write access to run @claude fix or @claude implement.`);
-              return;
-            }
-            await github.rest.reactions.createForIssueComment({
-              ...context.repo,
-              comment_id: context.payload.comment.id,
-              content: 'eyes',
-            });
 
   Fix:
     needs: Gate
+    if: needs.Gate.outputs.allowed == 'true'
     runs-on: ubuntu-24.04 # 26.04 AppArmor (bwrap-userns-restrict) breaks the Claude Code sandbox
     timeout-minutes: 60
     concurrency:
