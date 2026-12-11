@@ -1,0 +1,64 @@
+name: AI request gate
+
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        required: true
+        type: string
+    outputs:
+      allowed:
+        value: ${{ jobs.Authorize.outputs.allowed }}
+      mode:
+        value: ${{ jobs.Authorize.outputs.mode }}
+
+jobs:
+  Authorize:
+    if: >-
+      (inputs.workflow == 'triage' && github.event_name == 'issues' &&
+       github.event.action == 'opened' && github.event.issue.user.type == 'User') ||
+      (github.event_name == 'issue_comment' && github.event.action == 'created' &&
+       github.event.comment.user.type == 'User' && !github.event.issue.pull_request &&
+       (startsWith(github.event.comment.body, format('@claude {0}', inputs.workflow)) ||
+        (inputs.workflow == 'fix' && startsWith(github.event.comment.body, '@claude implement'))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    outputs:
+      allowed: ${{ steps.auth.outputs.allowed }}
+      mode: ${{ steps.auth.outputs.mode }}
+    steps:
+      - name: Authorize requester
+        id: auth
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          WORKFLOW: ${{ inputs.workflow }}
+        with:
+          script: |
+            const comment = context.payload.comment;
+            if (comment) {
+              const match = /^@claude (triage|analyze|fix|implement)(?=\s|$)/i.exec(comment.body);
+              if (!match) return;
+              const command = match[1].toLowerCase();
+              if ((command === 'implement' ? 'fix' : command) !== process.env.WORKFLOW) return;
+            }
+
+            const username = context.payload.sender.login;
+            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...context.repo, username });
+            if (!['write', 'admin'].includes(data.permission)) {
+              if (comment) {
+                core.setFailed(`${username} needs write access to run this command.`);
+              } else {
+                core.notice(`Issue opened by ${username} without write access; a collaborator can comment @claude triage.`);
+              }
+              return;
+            }
+
+            if (comment) {
+              await github.rest.reactions.createForIssueComment({
+                ...context.repo, comment_id: comment.id, content: 'eyes',
+              });
+            }
+            core.setOutput('mode', comment ? 'retriage' : 'initial');
+            core.setOutput('allowed', 'true');
