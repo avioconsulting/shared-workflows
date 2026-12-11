@@ -30,23 +30,18 @@ on:
         default: ai-triaged
 
 jobs:
-  # The author_association filter skips outside authors without starting a runner;
-  # the Gate job still checks for write access, which is stricter.
-  # Issues opened by collaborators are triaged automatically. Any issue, including
-  # one from an outside reporter, can be (re)triaged by a collaborator commenting
-  # "@claude triage" with optional input.
+  # On issue opening, Gate checks the opener's write access. On a triage
+  # command, it checks the commenter's access regardless of who opened the issue.
   Gate:
     if: >-
       (
         github.event_name == 'issues' &&
         github.event.action == 'opened' &&
-        github.event.issue.user.type == 'User' &&
-        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
+        github.event.issue.user.type == 'User'
       ) || (
         github.event_name == 'issue_comment' &&
         github.event.action == 'created' &&
         github.event.comment.user.type == 'User' &&
-        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
         !github.event.issue.pull_request &&
         (
           github.event.comment.body == '@claude triage' ||

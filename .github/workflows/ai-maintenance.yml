@@ -2,8 +2,8 @@ name: AI Maintenance
 
 # Single entry point for triage, analyze and fix. Calling repositories subscribe to
 # issues: [opened] and issue_comment: [created] and call only this workflow; command
-# routing lives here. Each called workflow's Gate job still matches the exact command,
-# filters on author_association and checks write access.
+# routing lives here. Each called workflow's Gate job checks the event and the
+# sender's repository write access.
 
 on:
   workflow_call:
