@@ -2,8 +2,8 @@ name: AI Maintenance
 
 # Single entry point for triage, analyze and fix. Calling repositories subscribe to
 # issues: [opened] and issue_comment: [created] and call only this workflow; command
-# routing lives here. Each called workflow's Gate job still matches the exact command,
-# filters on author_association and checks write access.
+# routing lives here. Each called workflow's Gate job checks the event and the
+# sender's repository write access.
 
 on:
   workflow_call:
@@ -81,8 +81,7 @@ jobs:
     if: >-
       inputs.enable-triage && (
         github.event_name == 'issues' ||
-        github.event.comment.body == '@claude triage' ||
-        startsWith(github.event.comment.body, '@claude triage ')
+        startsWith(github.event.comment.body, '@claude triage')
       )
     uses: ./.github/workflows/ai-triage.yml
     permissions:
@@ -99,10 +98,8 @@ jobs:
   Analyze:
     if: >-
       inputs.enable-analyze &&
-      github.event_name == 'issue_comment' && (
-        github.event.comment.body == '@claude analyze' ||
-        startsWith(github.event.comment.body, '@claude analyze ')
-      )
+      github.event_name == 'issue_comment' &&
+      startsWith(github.event.comment.body, '@claude analyze')
     uses: ./.github/workflows/ai-analyze.yml
     permissions:
       contents: read
@@ -116,10 +113,8 @@ jobs:
     if: >-
       inputs.enable-fix &&
       github.event_name == 'issue_comment' && (
-        github.event.comment.body == '@claude fix' ||
-        startsWith(github.event.comment.body, '@claude fix ') ||
-        github.event.comment.body == '@claude implement' ||
-        startsWith(github.event.comment.body, '@claude implement ')
+        startsWith(github.event.comment.body, '@claude fix') ||
+        startsWith(github.event.comment.body, '@claude implement')
       )
     uses: ./.github/workflows/ai-fix.yml
     permissions:
