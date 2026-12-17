@@ -556,7 +556,9 @@ jobs:
 
 ### Maven mule-plugin Build
 
-The difference with a mule-plugin build, is that a mule-plugin needs to be deployed to maven central.
+This example publishes a Mule plugin to Maven Central with Maven deploy.
+Pass `MAVEN_PUBLISH_USERNAME` and `MAVEN_PUBLISH_PASSWORD` for publishing,
+plus `JFROG_USER` and `JFROG_PASSWORD` for private dependencies.
 
 ```yaml
 name: Maven Build and Release for Mule-Plugin
@@ -589,6 +591,7 @@ jobs:
     with:
       app-version: ${{ needs.Build-Maven.outputs.app-version }}
       publish-maven-central: true
+      include-avio-jfrog-repo: true
     #   java-distribution: temurin
     #   java-version: 8
     #   maven-args: -X
@@ -600,6 +603,7 @@ jobs:
     secrets: inherit
     with:
       app-version: ${{ needs.Build-Maven.outputs.app-version }}
+      include-avio-jfrog-repo: true
     #   java-distribution: temurin
     #   java-version: 8
     #   maven-args: -X
@@ -718,6 +722,7 @@ the exact repository ID `mulesoft-ee-releases`.
 |------------------------|-------------------------------------------------------------------------------------------------|---------|----------|---------------|--------------|
 | `include-avio-jfrog-repo` | Configures AVIO JFrog authentication for `avio-releases` and mirrors `mulesoft-ee-releases` through AVIO JFrog. | boolean | false | false | input |
 | `include-mule-ee-repo` | Deprecated alias for `include-avio-jfrog-repo`. Setting either or both flags to `true` enables the same configuration. | boolean | false | false | input |
+| `stage-maven-artifacts` | Run `deploy` with the `release` profile to stage artifacts for JReleaser. | boolean | false | false | input |
 | `java-distribution`    | The Java Distribution to use                                                                    | string  | false    | temurin | input        |
 | `java-version`         | The Java Version to use                                                                         | string  | false    | 8             | input        |
 | `include-test-results` | A flag to run publish-unit-test-result                                                          | boolean | false    | true          | input        |
@@ -727,14 +732,17 @@ the exact repository ID `mulesoft-ee-releases`.
 
 ### `maven-release.yml`
 
-* Only runs on the `main` branch
-* Executes initial setup, then runs JReleaser, and captures the JReleaser output. Optionally it will release the artifact to maven central
+The release job skips pull requests and runs when the Git ref contains the
+configured `main-branch` value. It runs JReleaser `full-release` after any
+Maven deployment and uploads the JReleaser logs. The project's JReleaser
+configuration determines whether JReleaser also publishes artifacts.
 
 | Variable                | Description                                                         | Type    | Required | Default       | Input/Output |
 |-------------------------|---------------------------------------------------------------------|---------|----------|---------------|--------------|
 | `app-version`           | Application version to release                                      | string  | true     | n/a           | input        |
-| `publish-maven-central` | Publish artifact to maven central, enable this for mule-plugins     | boolean | false    | false         | input        |
+| `publish-maven-central` | Run Maven deploy for Maven Central using server ID `maven-publish`. `publish-internal` takes precedence. | boolean | false | false | input |
 | `publish-internal`      | Publish to AVIO's internal JFrog repository (server ID `avio-releases`) instead of signing and publishing to Maven Central | boolean | false    | false         | input        |
+| `include-avio-jfrog-repo` | Match the build's AVIO repository and Mule EE mirror settings during deployment. Requires `JFROG_USER` and `JFROG_PASSWORD`. | boolean | false | false | input |
 | `java-distribution`     | The Java Distribution to use                                        | string  | false    | temurin | input        |
 | `java-version`          | The Java Version to use                                             | string  | false    | 8             | input        |
 | `main-branch`           | Main branch name, allows override for repos that still use ‘master’ | string  | false    | main          | input        |
@@ -760,74 +768,53 @@ diff must bump all listed files to the same next patch snapshot. Other layouts
 or edits take the normal build path. As with Maven, keep full builds on `main`
 and exclude generated snapshot branches from duplicate push builds.
 
-Maven release workflow requires the following [Organization Secrets](https://github.com/organizations/avioconsulting/settings/secrets/actions) to be shared with the target repository :
-
-- JRELEASER_GPG_PASSPHRASE
-- JRELEASER_GPG_PUBLIC_KEY
-- JRELEASER_GPG_SECRET_KEY
-- MAVEN_GPG_PASSPHRASE
-- MAVEN_GPG_PRIVATE_KEY
-- MULE_EE_PASSWORD (if Mule EE is needed)
-- MULE_EE_USERNAME (if Mule EE is needed)
-
-Depending on the target maven deployment repository, configure the target repository secrets and maven POM.
-
-**NOTE: Do not set both sets of secrets on a repository, build may fail.**
-
-If you are using [avio-mule-modules-parent](https://github.com/avioconsulting/avio-mule-modules-parent), check its documentation for how to configure Maven POM.
-
 #### Deploying to Maven Central
 
-Assign following secrets to the target repository -
-- OSSRH_PASSWORD
-- OSSRH_USERNAME
+Maven deploy and JReleaser use the same Maven Central credentials under
+different secret names. Share the relevant [organization secrets](https://github.com/organizations/avioconsulting/settings/secrets/actions)
+with the calling repository and pass them with `secrets: inherit`.
 
-Distribution Management section - 
+| Publisher | Workflow settings | Maven Central secrets |
+|---|---|---|
+| Maven deploy | Set `publish-maven-central: true` and leave `publish-internal: false`. Configure the POM's publishing server ID as `maven-publish`. | `MAVEN_PUBLISH_USERNAME` and `MAVEN_PUBLISH_PASSWORD` |
+| JReleaser | Leave both publishing flags `false` to download `build-artifacts` and skip Maven deployment. Set `stage-maven-artifacts: true` in `maven-build.yml` if JReleaser needs staged artifacts. | `OSSRH_USERNAME` and `OSSRH_PASSWORD` only when JReleaser publishes to Maven Central |
 
-```xml
-    <distributionManagement>
-        <repository>
-            <id>ossrh</id>
-            <url>${nexus.url}/service/local/staging/deploy/maven2/</url>
-        </repository>
-        <snapshotRepository>
-            <id>ossrh</id>
-            <url>${nexus.url}/content/repositories/snapshots</url>
-        </snapshotRepository>
-    </distributionManagement>
-```
+The Maven Central setup step checks `MAVEN_PUBLISH_USERNAME` before configuring
+the `maven-publish` server, signing key, and optional JFrog mirror.
+For Maven signing, supply `MAVEN_GPG_PRIVATE_KEY` and `MAVEN_GPG_PASSPHRASE`.
+For JReleaser signing, supply `JRELEASER_GPG_PUBLIC_KEY`,
+`JRELEASER_GPG_SECRET_KEY`, and `JRELEASER_GPG_PASSPHRASE`.
 
-### Deploying to AVIO's JFrog Artifactory
+If your project uses [avio-mule-modules-parent](https://github.com/avioconsulting/avio-mule-modules-parent),
+see its documentation for the Maven publishing configuration.
 
-Assign following Secrets to the target repository -
-- MAVEN_PUBLISH_USERNAME
-- MAVEN_PUBLISH_PASSWORD
+#### Deploying to AVIO's JFrog Artifactory
 
-Distribution Management section -
+Set `publish-internal: true` and pass `JFROG_USER` and `JFROG_PASSWORD`
+with deployment access. Maven uses server ID `avio-releases` and runs
+`deploy -Drelease=false -Drelease-internal=true` without Maven signing.
+This path takes precedence if both publishing flags are enabled.
 
-```xml
-  <distributionManagement>
-    <repository>
-      <id>maven-publish</id>
-      <name>AVIO Releases Repository</name>
-      <url>https://avio.jfrog.io/artifactory/mulesoft-mvn-local/</url>
-    </repository>
-    <snapshotRepository>
-      <id>maven-publish</id>
-      <name>AVIO Snapshots Repository</name>
-      <url>https://avio.jfrog.io/artifactory/mulesoft-mvn-local/</url>
-    </snapshotRepository>
-  </distributionManagement>
-```
+For private dependencies, set `include-avio-jfrog-repo: true` separately
+on each build, release, or post-release workflow that needs access. This
+uses `JFROG_USER` and `JFROG_PASSWORD` for `avio-releases` and the
+`mulesoft-ee-releases` mirror. You can enable it while publishing to
+Maven Central.
 
 ### `maven-post-release.yml`
 
-* Only runs on `main` branch, if the `app-version` does not include 'SNAPSHOT'
-* Executes initial setup, increments the pom version, then creates a pull request for the version changes
+On pushes to `main-branch`, the workflow skips versions containing `SNAPSHOT`.
+Otherwise, it increments the patch version, appends `-SNAPSHOT`, and opens a
+pull request for the POM changes. Set `next-version` to override the calculated
+version. When JFrog access is enabled, only the Maven steps that update and
+read the version receive the credentials.
 
 | Variable            | Description                                                         | Type   | Required | Default                           | Input/Output |
 |---------------------|---------------------------------------------------------------------|--------|----------|-----------------------------------|--------------|
 | `app-version`       | Application version that was released                               | string | true     | n/a                               | input        |
+| `include-avio-jfrog-repo` | Use the build's AVIO repository and Mule EE mirror for version updates. Requires `JFROG_USER` and `JFROG_PASSWORD`. | boolean | false | false | input |
+| `next-version` | Explicit version to write to the POM. | string | false | n/a | input |
+| `release-app-id` | GitHub App ID for creating the PR. Requires `RELEASE_APP_PRIVATE_KEY`. | string | false | n/a | input |
 | `java-distribution` | The Java Distribution to use                                        | string | false    | temurin                     | input        |
 | `java-version`      | The Java Version to use                                             | string | false    | 8                                 | input        |
 | `main-branch`       | Main branch name, allows override for repos that still use ‘master’ | string | false    | main                              | input        |

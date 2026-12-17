@@ -10,6 +10,11 @@ on:
         description: Application version that was released
         required: true
         type: string
+      include-avio-jfrog-repo:
+        description: Resolve AVIO dependencies and mirror Mule EE through AVIO JFrog during version updates.
+        required: false
+        type: boolean
+        default: false
       java-distribution:
         description: The Java Distribution to use, default 'temurin'
         required: false
@@ -36,6 +41,8 @@ on:
         type: string
 
     secrets:
+      JFROG_USER: {required: false}
+      JFROG_PASSWORD: {required: false}
       RELEASE_APP_PRIVATE_KEY:
         required: false
 
@@ -61,22 +68,33 @@ jobs:
           distribution: ${{ inputs.java-distribution }}
           java-version: ${{ inputs.java-version }}
           cache: maven
+          mvn-server-credentials: |
+            ${{ inputs.include-avio-jfrog-repo && 'avio-releases:AVIO_REPO_USER:AVIO_REPO_PASSWORD' || '' }}
+            ${{ inputs.include-avio-jfrog-repo && 'avio-mulesoft-ee-releases:AVIO_REPO_USER:AVIO_REPO_PASSWORD' || '' }}
+          mvn-mirrors: ${{ inputs.include-avio-jfrog-repo && 'avio-mulesoft-ee-releases:https://avio.jfrog.io/artifactory/mulesoft-ee-releases/:mulesoft-ee-releases' || '' }}
 
       - name: Increment Version
         if: ${{ inputs.next-version == '' }}
+        env: &maven-env # Define the environment anchor name for reuse
+          AVIO_REPO_USER: ${{ inputs.include-avio-jfrog-repo && secrets.JFROG_USER || '' }}
+          AVIO_REPO_PASSWORD: ${{ inputs.include-avio-jfrog-repo && secrets.JFROG_PASSWORD || '' }}
         run: |
-          ./mvnw --no-transfer-progress clean build-helper:parse-version versions:set -DnewVersion=\${parsedVersion.majorVersion}.\${parsedVersion.minorVersion}.\${parsedVersion.nextIncrementalVersion}-SNAPSHOT -DprocessAllModules versions:commit
+          ./mvnw --no-transfer-progress clean build-helper:parse-version versions:set "-DnewVersion=\${parsedVersion.majorVersion}.\${parsedVersion.minorVersion}.\${parsedVersion.nextIncrementalVersion}-SNAPSHOT" -DprocessAllModules versions:commit
 
       # Schemes the patch increment cannot express, such as a parent tracking an
       # upstream version, pass the next version explicitly instead.
       - name: Set Version from next-version Input
         if: ${{ inputs.next-version != '' }}
+        env: *maven-env # Reuse the environment variables
         run: |
           ./mvnw --no-transfer-progress clean versions:set -DnewVersion=${{ inputs.next-version }} -DprocessAllModules versions:commit
 
       - name: Set New Version Variable
         id: set-new-version
-        run: echo version=$(./mvnw --no-transfer-progress -q -Dexec.executable=echo -Dexec.args='${project.version}' --non-recursive exec:exec) >> $GITHUB_OUTPUT
+        env: *maven-env # Reuse the environment variables
+        run: |
+          version=$(./mvnw --no-transfer-progress -q -Dexec.executable=echo "-Dexec.args=\${project.version}" --non-recursive exec:exec)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Mint repository-scoped release token
         if: inputs.release-app-id != ''
