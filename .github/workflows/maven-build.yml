@@ -90,8 +90,8 @@ jobs:
       - name: Compile
         run: ./mvnw --no-transfer-progress compile ${{ inputs.maven-args }}
 
-      - name: Verify
-        run: ./mvnw --no-transfer-progress --batch-mode verify ${{ inputs.maven-args }}
+      - name: Verify & Local Install
+        run: ./mvnw --no-transfer-progress --batch-mode install ${{ inputs.maven-args }}
 
       - name: Stage Maven Artifacts
         if: ${{ inputs.stage-maven-artifacts }}
